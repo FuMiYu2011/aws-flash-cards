@@ -1,0 +1,872 @@
+Part 1: Questions 1–15
+
+Question: A GenAI developer is building a serverless application using AWS Lambda functions deployed in private subnets to process customer data. The functions must invoke Amazon Bedrock FMs for analytics, but all API communication must remain within the AWS private network without internet exposure. The developer has proper IAM permissions, but the functions consistently time out. Which solution resolves this connectivity issue?
+
+Options:
+C. Create an AWS Client VPN endpoint in the VPC. Configure the Lambda functions to route Bedrock API calls through the VPN connection and add a route table entry.
+D. Create interface VPC endpoints for the Amazon Bedrock Runtime service in the VPC. Ensure association with the private subnets and allow HTTPS traffic on port 443.
+
+Correct Answer: D
+
+Explanation:
+Interface VPC endpoints (AWS PrivateLink) allow Lambda functions in private subnets to access Amazon Bedrock APIs securely without traversing the public internet. This requires the com.amazonaws.region.bedrock-runtime service endpoint and security groups that permit outbound HTTPS traffic from Lambda to the endpoint on port 443.
+
+Question: A financial services company is building a chat-based AI assistant. The company wants to fine-tune an Amazon Bedrock FM on transcripts of customer support conversations. To comply with regulations, they must track data lineage, transformation history, and ensure only approved data is used with the LEAST operational effort. Which solution meets these requirements?
+
+Options:
+A. Store transcripts in an S3 bucket with governance controls. Use an AWS Glue crawler to populate the Data Catalog. Use AWS Glue ETL to transform data to JSONL format and trigger a Bedrock fine-tuning job.
+B. Store transcripts in an S3 bucket and use Amazon EMR with Apache Spark for data transformation. Transform data to JSONL and trigger the Bedrock fine-tuning job.
+
+Correct Answer: A
+
+Explanation:
+AWS Glue provides a serverless environment for tracking data lineage via the Data Catalog and automating ETL transformations. This approach minimizes operational overhead compared to Amazon EMR while ensuring compliance by documenting every step of the data preparation pipeline.
+
+Question: A startup is building a GenAI assistant to handle customer questions. Simple queries should route to a small Meta Llama model, while complex queries route to a large Anthropic Claude model. The solution must be scalable and maintain low-latency responses. Which solution meets these requirements?
+
+Options:
+A. Configure an Amazon Bedrock intelligent prompt router for the Llama and Claude models. Use an AWS Lambda function to invoke the router.
+B. Use an AWS Lambda function to invoke a small Bedrock model. In the system prompt, instruct the model to determine query complexity. If complex, the function invokes the larger model.
+C. Create an Amazon Bedrock knowledge base to store query patterns. Use a Lambda function to check patterns and route to the appropriate model.
+
+Correct Answer: B
+
+Explanation:
+Model cascading (sequential invocation) is an efficient way to handle query complexity. Using a smaller, faster model as a "gatekeeper" to assess complexity before optionally invoking a more capable (but expensive) model optimizes both cost and performance. Note: Bedrock intelligent prompt routing is currently restricted to models within the same family.
+
+Question: A company is deploying a GenAI solution across business units. The solution requires extensive audit trails, approval workflows for prompt modifications, role-based access to templates, and must prevent inappropriate content generation. Which solution meets these requirements?
+
+Options:
+C. Use Amazon Bedrock Prompt Management for versioned templates. Configure Bedrock Guardrails for safety policies. Enable AWS CloudTrail and CloudWatch Logs to record all API calls and prompt data.
+D. Use Amazon Bedrock Prompt Management to create templates. Configure Bedrock Guardrails to enforce safety and RBAC. Enable AWS CloudTrail and CloudWatch Logs.
+
+Correct Answer: C
+
+Explanation:
+Amazon Bedrock Prompt Management provides built-in versioning and approval workflows for templates. Guardrails apply safety filters to block unsafe generations, and CloudTrail/CloudWatch provide the end-to-end traceability required for auditing.
+
+Question: A retail company needs to process product catalog data from multiple sources to enhance a recommendation system. The data includes various formats and languages. The system must improve data quality and ensure consistent inputs for the company's FMs. Which solution meets these requirements?
+
+Options:
+A. Extract product attributes using Amazon Comprehend entity recognition via an AWS Lambda function. Use Amazon Bedrock to reformat descriptions for optimal FM processing.
+B. Store input data in DynamoDB. Use CloudWatch to monitor data quality metrics. Implement formatting rules before sending data to Bedrock FMs.
+
+Correct Answer: A
+
+Explanation:
+AWS Lambda acts as the orchestrator to extract structured entities using Amazon Comprehend. Amazon Bedrock then standardizes and reformats the extracted text into a consistent structure, directly improving the quality of FM inputs with minimal manual effort.
+
+Question: A company wants to detect anomalies and filter out low-quality data in an S3-based data pipeline before it reaches Bedrock FMs for personalized recommendations. Which combination of steps meets these requirements with MINIMAL operational overhead? (Select TWO.)
+
+Options:
+A. Use Amazon SageMaker Data Wrangler to profile the data and SageMaker Model Monitor to detect data drift.
+B. Create an AWS Step Functions workflow to orchestrate serverless validation checks using Lambda and store results in DynamoDB.
+C. Use AWS Glue Data Quality for the data catalog with rule-based validation and anomaly detection. Create an Amazon EventBridge rule to send alerts.
+
+Correct Answer: C (and likely a second option involving serverless orchestration like B, though C is the primary data quality tool highlighted)
+
+Explanation:
+AWS Glue Data Quality allows for automated, rule-based validation and ML-powered anomaly detection on data in the S3 data lake. Integrating with EventBridge provides automated alerting without the need for managing complex custom code or infrastructure.
+
+Question: A research company wants a model to develop a deeper understanding of domain terminology, relationships, and concepts from 3 TB of unlabeled proprietary technical documents. Which solution will meet these requirements?
+
+Options:
+A. Use the proprietary data to fine-tune the model in Amazon Bedrock.
+B. Use the proprietary data to perform continued pre-training of the model in Amazon Bedrock.
+C. Use the proprietary data as input for knowledge distillation to a new model.
+D. Use an LLM to summarize the data and incorporate it into a system prompt.
+
+Correct Answer: B
+
+Explanation:
+Continued pre-training (domain adaptation) is used to expose a foundation model to large volumes of unlabeled, specialized data. This process allows the model to learn the specific language and internal relationships of a niche domain, whereas fine-tuning is for teaching specific task behaviors.
+
+Question: A RAG system is retrieving top-k chunks based on support cases, but summaries are often contextually irrelevant despite high embedding similarity scores. Which strategies will improve the relevance of retrieved context? (Select TWO.)
+
+Options:
+B. Increase the number of retrieved documents (top-k) to ensure more context is included.
+C. Migrate to Amazon Bedrock Knowledge Bases and configure reranking when retrieving chunks.
+D. Re-chunk source documents into larger segments to capture more context.
+E. Add a reranking step after initial retrieval by invoking a rerank model in Amazon Bedrock to rescore chunks.
+
+Correct Answer: C, E
+
+Explanation:
+Reranking improves RAG relevance by rescoring the initial results from the vector search using a more computationally intensive model that evaluates semantic relevance to the query. This can be implemented natively in Bedrock Knowledge Bases or as a manual step in the pipeline.
+
+Question: A medical company needs to track summarization costs for multiple clinics using a shared S3 bucket where each clinic uses a unique ID as a prefix. Which combination of steps will meet these requirements MOST cost-effectively? (Select TWO.)
+
+Options:
+A. Use S3 Event Notifications to trigger a Lambda function for every upload and invoke Step Functions.
+B. Enable S3 Storage Lens and query metrics with Amazon Athena to calculate costs.
+C. Create an Amazon Bedrock application inference profile for each clinic ID.
+D. Deploy an Amazon SageMaker AI endpoint for each clinic and route requests by prefix.
+E. Create an Amazon EventBridge rule to capture PutObject events and trigger Step Functions.
+
+Correct Answer: C, E
+
+Explanation:
+Amazon Bedrock application inference profiles allow for granular cost tracking and attribution by clinic or department. Using EventBridge to trigger the summarization workflow is more efficient and cost-effective than standard S3 notifications for high-volume serverless routing.
+
+Question: A company needs to build a RAG solution for structured HTML documents that range in length and contain complex article/paragraph hierarchies. Which chunking strategy is best to preserve relationships and minimize irrelevant responses?
+
+Options:
+A. Use an AWS Lambda function to implement a custom hierarchical chunking strategy using the LangChain framework.
+B. Use Bedrock Knowledge Bases' built-in hierarchical chunking strategy with fixed child/parent sizes.
+C. Use built-in semantic chunking to divide documents based on content coherence.
+D. Use Amazon Textract to extract paragraphs as independent unit chunks.
+
+Correct Answer: A
+
+Explanation:
+A custom Lambda function allows for precise hierarchical chunking that respects HTML structural markers (like headers). This preserves the context between parent articles and child paragraphs better than fixed-size or purely semantic methods, leading to higher retrieval accuracy.
+
+Question: A global investment company needs a GenAI assistant to perform research, analyze market data, process news, and perform quantitative calculations. Which solution ensures coherent, coordinated output?
+
+Options:
+A. Fine-tune an FM using market data and analysis examples.
+B. Perform model distillation to create a smaller, faster FM for calculations.
+C. Create a decentralized network of independent agents communicating directly with users.
+D. Create a system with a supervisor agent that orchestrates specialized sub-agents for specific tasks.
+
+Correct Answer: D
+
+Explanation:
+A supervisor agent orchestration pattern (agent-of-agents) provides a centralized mechanism to manage complex workflows. The supervisor delegates tasks to specialized sub-agents and consolidates their findings into a single, consistent response for the user.
+
+Question: A medical diagnostics company uses RAG with hybrid search for a catalog of diagnostic tests. They need to reduce token usage for a summarization task without impacting accuracy. Which solution meets this with the LEAST effort?
+
+Options:
+A. Limit the context window by passing only the top five retrieved documents to the LLM.
+B. Reconfigure the chunking strategy to use semantic-based adaptive chunking with overlap.
+C. Configure the knowledge base to invoke a reranker model and pass only the top five ranked documents.
+D. Configure the knowledge base to use semantic search as the primary retrieval method.
+
+Correct Answer: C
+
+Explanation:
+Reranking ensures that the most semantically relevant documents are prioritized. By passing only the top five reranked results (instead of a larger raw retrieval set), the system provides high-quality context to the FM while significantly reducing token consumption and costs.
+
+Question: A company is developing a product description generator. Descriptions must be between 50–100 words and maintain brand consistency while providing some stylistic variation. Which configuration is optimal?
+
+Options:
+A. Temperature: 0.2; Top-k: 4; use strict stop sequences.
+B. Temperature: 0.5; Top-p: 0.8; configure length penalties.
+C. Temperature: 0.5; disable all diversity parameters.
+D. Temperature: 0.9; Top-k: 50; remove length limitations.
+
+Correct Answer: B
+
+Explanation:
+A mid-range temperature (0.5) and nucleus sampling (top-p 0.8) provide a balance between creativity and consistency. Length penalties are used to control verbosity, ensuring the output stays within the 50–100 word target without being overly repetitive.
+
+Question: A financial services company needs to prevent harmful content, protect sensitive data (PII), and block unauthorized medical topics in its AI assistant. Which implementation meets this with the LEAST operational overhead?
+
+Options:
+A. Use Bedrock Guardrails with topic filters for harmful content. Configure CloudWatch to monitor data access and log events.
+D. Use Bedrock Guardrails content filters for harmful detection. Use word filters for prohibited terms. Configure Guardrails with contextual grounding checks to prevent data leakage.
+
+Correct Answer: D
+
+Explanation:
+Amazon Bedrock Guardrails provide a managed solution for safety. Combining PII filters, denied topics (word filters), and contextual grounding checks (to verify the model is only using provided source data) offers the most comprehensive protection with minimal custom development.
+
+Question: Select and order the FOUR steps required to implement a custom RAG solution using Amazon Bedrock and Amazon OpenSearch Service.
+
+Options:
+
+Set up a data ingestion pipeline to process and update product information.
+
+Create initial embeddings and configure automated embedding generation.
+
+Implement vector search in OpenSearch Service with hybrid search capabilities.
+
+Deploy an FM and develop a prompt template with context retrieval.
+
+Correct Answer: 1, 2, 3, 4
+
+Explanation:
+The implementation must follow a specific sequence: First, ingest the data; second, convert it into vector embeddings; third, configure the vector database (OpenSearch) to perform searches; and finally, deploy the FM to generate responses using the retrieved context.
+
+Part 2: Questions 16–30
+
+Question: A financial services company creates a multi-account generative AI (GenAI) development environment. Employees must authenticate through the corporate Microsoft Active Directory and should only access FMs based on their department assignments. The company requires consistent permissions and Regional resilience for the authentication service. Which solution meets these requirements with the LEAST operational overhead?
+
+Options:
+A. Create IAM users in each AWS account that match corporate Active Directory usernames. Establish cross-account roles with department-specific permissions.
+B. Configure federation between Active Directory and Amazon Cognito. Create identity pools for each department and use AWS STS to assume roles.
+C. Configure SAML 2.0 federation directly by using IAM in each AWS account. Create IAM roles with trust policies for each department.
+D. Configure AWS IAM Identity Center as the identity federation service and connect to Active Directory. Create permission sets with model access policies that map to departments. Configure multi-account access with Regional failover.
+
+Correct Answer: D
+
+Explanation:
+IAM Identity Center provides a centralized way to manage user access and permissions across multiple AWS accounts. By connecting to Active Directory and using permission sets, administrators can enforce consistent, department-based access to Amazon Bedrock models while benefiting from built-in Regional failover for resilience.
+
+Question: A global academic publishing company stores millions of scientific papers in Amazon S3 and uses Amazon Bedrock for research insights. The system must record author information, store complete authorship details, classify papers across multiple disciplines, and provide the FASTEST query response for advanced filtering and semantic search. Which metadata framework design meets these requirements?
+
+Options:
+C. Store all metadata in Amazon DynamoDB using composite keys. Store papers in S3 and use S3 Event Notifications to maintain synchronization.
+D. Store timestamps as S3 system-defined metadata and authorship details as user-defined metadata. Create a hierarchical S3 object tag structure for classifications. Integrate with Amazon OpenSearch Service enhanced with document vectors from Amazon Bedrock.
+
+Correct Answer: D
+
+Explanation:
+Using S3 system and user-defined metadata allows for efficient storage and tracking of document properties. Integrating with OpenSearch Service—using its vector search capabilities for semantic matching and metadata for filtering—provides the most robust and high-performance solution for querying millions of documents.
+
+Question: A company fine-tunes custom FMs using Amazon SageMaker AI. Responsible AI practices require that all training datasets in S3 are encrypted at rest using AWS KMS customer-managed keys. Any unencrypted datasets or those using default keys must be rejected. The developer must validate all existing and future S3 buckets for compliance. Which solution meets these requirements?
+
+Options:
+A. Use Amazon Macie to scan all training datasets in S3 and flag unencrypted objects. Mark those Macie flags as noncompliant.
+B. Create an AWS Lambda function triggered by an EventBridge schedule to run periodic Athena queries on CloudTrail logs to identify PutObject events lacking KMS headers.
+C. Create an AWS Config custom rule using the AWS rule development kit (RDK) to check S3 buckets for FM training data. Configure the rule to determine if buckets use SSE-KMS with a customer-managed key and apply remediation.
+
+Correct Answer: C
+
+Explanation:
+AWS Config is designed for continuous compliance monitoring. A custom rule can inspect existing and new S3 resources to ensure they adhere to specific encryption standards. It can also trigger automated remediation (like updating bucket policies) to ensure that only compliant data is used for model fine-tuning.
+
+Question: A company is designing a vector database architecture for FM augmentation. Match the AWS service configuration to the architectural requirement:
+
+Support distributed similarity search across billions of product catalog vectors with custom relevance scoring.
+
+Combine metadata filtering with vector search while maintaining strong consistency for financial records.
+
+Enable graph-based vector search to identify relationships between research papers and their citations.
+
+Options:
+A. 1. Amazon OpenSearch Service with k-NN; 2. Amazon Aurora PostgreSQL with pgvector; 3. Amazon Neptune with vector search.
+B. 1. Amazon Aurora; 2. Amazon Neptune; 3. Amazon DynamoDB.
+
+Correct Answer: A
+
+Explanation:
+OpenSearch Service with the k-NN plugin is optimized for high-scale similarity search and relevance scoring. Aurora with pgvector provides ACID compliance and relational metadata integration. Neptune's vector search is specifically suited for analyzing semantic relationships and traversals in graph data.
+
+Question: A real estate company needs to automate the extraction of specific fields (e.g., account numbers, usage totals) from thousands of commercial utility bills in PDF format. Each bill type has its own format and predefined fields. Which solution meets these requirements with the LEAST operational overhead?
+
+Options:
+C. Use Amazon Bedrock to create a single Bedrock Data Automation (BDA) project that contains multiple blueprints for each bill type. Configure an EventBridge rule to trigger a Lambda function that calls the BDA API to extract corresponding fields.
+D. Create three separate Bedrock Data Automation (BDA) projects, each dedicated to a specific bill type.
+
+Correct Answer: C
+
+Explanation:
+Bedrock Data Automation (BDA) is a managed service that uses AI to define structures (blueprints) for document extraction. A single project can manage multiple blueprints, allowing the system to automatically select the appropriate template based on the document type, minimizing maintenance compared to managing separate projects or custom code.
+
+Question: A GenAI developer is troubleshooting inconsistent response times in a production RAG application. Some queries take significantly longer than others. The developer needs a monitoring solution to identify the root cause with the LEAST operational overhead. Which solution meets these requirements?
+
+Options:
+C. Implement distributed tracing through AWS X-Ray that focuses on OpenSearch Service query latency and Bedrock model response times.
+D. Create a custom Amazon CloudWatch dashboard that combines context retrieval latency metrics from OpenSearch with Bedrock invocation logs to identify which queries are experiencing degraded performance.
+
+Correct Answer: D
+
+Explanation:
+CloudWatch dashboards provide a unified view of metrics and logs. By correlating retrieval latency from the vector store with specific model invocation details, developers can pinpoint performance bottlenecks without the overhead of implementing and managing custom distributed tracing subsegments in X-Ray.
+
+Question: A marketing company uses Amazon Bedrock to generate creative briefs. Each client requires tailored tone and formatting. The solution must enforce style constraints (e.g., no emojis), support reusable templates with variables, and track prompt usage for auditing. Which Amazon Bedrock Prompt Management configuration meets these requirements?
+
+Options:
+B. Create reusable templates with parameters in Amazon S3. Export logs from the application layer to S3 for history.
+C. Create reusable templates with versioning and review workflows in Prompt Management. Apply Amazon Bedrock Guardrails to enforce style rules. Enable AWS CloudTrail to log usage and changes.
+
+Correct Answer: C
+
+Explanation:
+Amazon Bedrock Prompt Management natively handles version control, approval lifecycles, and parameterized templates. Guardrails provide the necessary mechanism to block specific content (like emojis) across all generations, while CloudTrail ensures an immutable audit log of all prompt activities.
+
+Question: A healthcare company needs an AI assistant that complies with regulations by redacting PII, blocking unauthorized medical topics, and preventing hallucinations by ensuring responses are fact-based. Which combination of configurations meets these requirements? (Select TWO.)
+
+Options:
+C. Create sensitive information filters to detect and redact PII and set up denied topics for unauthorized medical subjects.
+D. Enable automated reasoning checks (contextual grounding) that validate model responses adhere to healthcare regulations and source data.
+
+Correct Answer: C, D
+
+Explanation:
+Guardrails use PII filters and denied topics to enforce privacy and safety boundaries. Contextual grounding (automated reasoning) is a specific Guardrail feature that verifies the model's output is factually supported by the retrieved context, effectively preventing hallucinations.
+
+Question: A large ecommerce company wants a cost-effective chat assistant. Simple product questions (80% of volume) should be handled quickly and cheaply, while complex reasoning tasks (20%) require high-quality responses. Which solution meets these requirements?
+
+Options:
+A. Configure Amazon Bedrock with provisioned throughput for an Anthropic Claude Sonnet model to handle all queries.
+B. Use Amazon Bedrock intelligent prompt routing. Set Anthropic Claude Haiku as the primary model for simple queries and Claude Sonnet as the fallback/routing target for complex reasoning tasks.
+
+Correct Answer: B
+
+Explanation:
+Intelligent prompt routing allows the system to dynamically select the most appropriate model based on query characteristics. Using the lower-cost Haiku model for the majority of queries and only routing complex tasks to the more expensive Sonnet model optimizes for both cost and performance.
+
+Question: A company is building a contract analysis system. They need to split complex extracted strings, such as a full name and title (e.g., "Mr. John Allen Doe III, Senior Legal Counsel"), into individual components like FIRST_NAME, LAST_NAME, and JOB_TITLE. Which Bedrock Data Automation (BDA) capability meets this?
+
+Options:
+A. Use extraction to map subfields directly from text by assigning aliases.
+B. Use normalization to parse and split the value using pattern-based replacements.
+C. Use transformation with a reusable custom type to split the field into subcomponents.
+
+Correct Answer: C
+
+Explanation:
+BDA transformations allow for the manipulation of extracted data. Reusable custom types can be defined to handle complex logic, such as splitting a single concatenated string into a structured set of individual sub-fields, which standard extraction or normalization cannot handle effectively.
+
+Question: A developer needs to optimize a customer support assistant by showing progressive responses while performing long analyses. Which solution meets this with the LEAST development effort?
+
+Options:
+A. Create an Amazon API Gateway WebSocket API with AWS Lambda integration. Use the Amazon Bedrock InvokeModelWithResponseStream API to stream tokens to connected clients.
+B. Create an AWS AppSync real-time API with Lambda resolvers. Implement subscription-based updates for client progress.
+
+Correct Answer: A
+
+Explanation:
+WebSocket APIs provide the necessary bidirectional, persistent connection for real-time updates. By using Bedrock's InvokeModelWithResponseStream API, the system can stream partial results to the user as they are generated, significantly improving the perceived user experience during complex tasks.
+
+Question: A GenAI developer attempts to create a model evaluation job in Amazon Bedrock with 5,000 prompts, but the job fails to start. The error indicates an issue with the dataset configuration. Which approach resolves this issue?
+
+Options:
+B. Convert the dataset from JSONL format to CSV format and re-upload.
+D. Split the dataset into multiple smaller datasets with a maximum of 1,000 prompts each and run separate evaluation jobs.
+
+Correct Answer: D
+
+Explanation:
+Amazon Bedrock automatic model evaluation jobs have a fundamental quota limit of 1,000 prompts per dataset. To evaluate a larger set of 5,000 prompts, the developer must divide the data into compliant batches and execute them as separate jobs.
+
+Question: An investment company needs to summarize financial documents. The solution must catalog and manage prompts, support versioning, allow testing before deployment, and use variables for client names. Which solution meets this with the LEAST operational overhead?
+
+Options:
+C. Create prompts in Bedrock Prompt Management. Define system instructions and use parameterized templates. Deploy versions to a staging environment via Bedrock APIs.
+D. Create prompts in Bedrock Prompt Management. Include parameterized variables and use the compare versions feature to test different prompt versions before selecting the final one for production.
+
+Correct Answer: D
+
+Explanation:
+Amazon Bedrock Prompt Management provides built-in capabilities for prompt cataloging, versioning, and side-by-side evaluation. Using its native comparison and testing features eliminates the need for managing custom staging environments or complex deployment pipelines.
+
+Question: A retail company's customer service system must handle significant traffic variations while maintaining response quality and accuracy using an extensive product catalog. Which combination of configurations meets these requirements? (Select TWO.)
+
+Options:
+A. Create Amazon Bedrock knowledge bases with RAG that incorporate the product catalog and remove outdated data regularly.
+C. Enable prompt caching for frequently asked questions and common inquiry patterns.
+
+Correct Answer: A, C
+
+Explanation:
+RAG ensures the system has access to the most current product information to maintain accuracy. Prompt caching reduces latency and cost for repetitive or common queries, which is essential for maintaining performance during high-traffic periods.
+
+Question: A company with multiple development teams across different Organizational Units (OUs) needs to enforce least privilege access to Bedrock FMs. They must provide role-based access control (RBAC), only allow approved models, and maintain an auditable access trail. Which solution is MOST secure?
+
+Options:
+A. Configure AWS IAM Identity Center with SAML federation. Create permission sets that restrict model invocation for each OU. Create a Service Control Policy (SCP) at the OU level that blocks non-approved models.
+B. Create identity-based IAM policies with model-specific conditions and Bedrock Guardrails ARNs.
+
+Correct Answer: A
+
+Explanation:
+IAM Identity Center manages RBAC for federated identities. Combining this with Service Control Policies (SCPs) at the OU level provides an organizational-wide safety net that prevents any user or role—even those with broad permissions—from accessing unapproved models, ensuring maximum security and auditability.
+
+Part 3: Questions 31–45
+
+Question: A GenAI developer builds an application using Amazon Bedrock to summarize customer feedback from multiple media platforms. Prompt inputs and summaries are currently stored in Amazon S3 for auditing. New policies require the developer to: 1) Maintain an auditable trail for prompt data sources; 2) Log FM usage for auditing; and 3) Automatically track prompt lineage and model I/O metadata. Which solution meets these requirements?
+
+Options:
+C. Enable Amazon CloudWatch Logs for Amazon Bedrock model invocations. Set up custom Amazon S3 object tags to capture metadata for each stored prompt and summary.
+D. Set up Amazon S3 server access logging for all prompt and summary objects. Enable AWS CloudTrail to record Amazon Bedrock API calls. Configure Amazon Bedrock Prompt Management to track template versions and lineage.
+
+Correct Answer: D
+
+Explanation:
+S3 server access logging provides detailed records of requests for stored objects. CloudTrail captures the Bedrock API activity for end-to-end auditing. Prompt Management handles the specific requirement for tracking the versions and lineage of prompt templates, ensuring compliance with governance policies.
+
+Question: A financial services company is developing a GenAI application to provide personalized recommendations. The application uses Amazon SageMaker AI and must comply with regulations requiring a comprehensive fairness evaluation framework. The framework must detect subtle biases in model responses across different socioeconomic groups, age brackets, and geographic regions. Which solution meets these requirements with the LEAST operational overhead?
+
+Options:
+C. Use SageMaker Model Monitor to continuously evaluate model predictions for bias drift. Set up automated alerts when bias metrics exceed thresholds.
+D. Use SageMaker Clarify for automatic bias detection. Use FM evaluations (FMEval) with CrowS-Pairs datasets. Configure Amazon CloudWatch metrics for demographic disparity monitoring.
+
+Correct Answer: D
+
+Explanation:
+SageMaker Clarify offers robust bias detection capabilities. FMEval integrated with specialized datasets like CrowS-Pairs is specifically designed to measure stereotypical biases in foundation models. Monitoring these metrics via CloudWatch provides a scalable, automated way to track disparities across multiple demographic dimensions.
+
+Question: A legal services company wants to integrate diverse document management systems with a RAG-based solution. The company needs to connect an existing contract template repository, internal legal knowledge bases, and compliance wikis. The solution must maintain consistent access patterns and provide comprehensive data integration across all sources with the LEAST operational overhead. Which solution meets these requirements?
+
+Options:
+A. Deploy Amazon OpenSearch Service with vector search capabilities. Create standardized connectors using AWS Lambda functions to index content from each source.
+B. Use Amazon Bedrock Knowledge Bases to create unified access to all document sources. Configure data source connectors for the template repository and knowledge bases. Set up automated synchronization to maintain the current content.
+
+Correct Answer: B
+
+Explanation:
+Amazon Bedrock Knowledge Bases provide native connectors for various data sources (like S3 and databases), allowing for unified RAG integration. This managed approach handles the synchronization and indexing automatically, significantly reducing the overhead compared to building custom Lambda-based ingestion pipelines.
+
+Question: A company deploys an FM to an Amazon SageMaker AI real-time endpoint. A developer must evaluate a new model version's operational performance metrics (latency, error rates, resource utilization) under real production traffic. The evaluation must ensure that the new model performs well with actual user requests without impacting the end-user experience. Which approach meets these requirements with the LEAST operational overhead?
+
+Options:
+B. Create a production variant on the SageMaker AI endpoint and shift traffic using variant weights.
+D. Deploy the new model version to a SageMaker AI shadow test.
+
+Correct Answer: D
+
+Explanation:
+Shadow testing allows the production variant to send a copy of its traffic to the new model variant. The new model processes the requests in the background, allowing for the collection of operational metrics without returning its responses to the user. This eliminates risk to end users while providing realistic performance data.
+
+Question: A GenAI developer is building a customer-facing chat application using Amazon Bedrock. The application must redact PII from user inputs and model responses. Prompt data must be stored in Amazon S3 for auditing but cannot be retained longer than necessary. Which solution meets these requirements?
+
+Options:
+B. Use Amazon Bedrock Guardrails to mask PII in user prompts and redact PII from responses. Store data in S3 and use Amazon Macie to classify and alert on PII. Configure S3 Lifecycle policies to enforce retention limits.
+C. Use Amazon Bedrock Guardrails to mask PII. Store data in S3 and use Macie to scan stored data for PII and trigger alerts. Apply an S3 Lifecycle policy to move data to archival storage.
+
+Correct Answer: B
+
+Explanation:
+Guardrails provide the real-time masking and redaction. Amazon Macie provides post-storage discovery to ensure no PII was missed or leaked. S3 Lifecycle policies are the correct mechanism to automate the permanent deletion (not just archiving) of data to satisfy retention compliance.
+
+Question: A legal company is developing an AI-powered contract analysis system using Amazon Bedrock. The system must analyze legal documents and provide responses from an authoritative legal source. All responses must cite the source and the system must prevent the generation of inappropriate legal advice. Which solution meets these requirements with the LEAST operational overhead?
+
+Options:
+B. Enable document retrieval through the Retrieve API. Attach Amazon Bedrock Guardrails policies to the FM endpoint. Include content filters and topic restrictions in the policies.
+C. Enable RAG functionality through the RetrieveAndGenerate API. Attach Amazon Bedrock Guardrails policies to the FM endpoint. Include content filters and topic restrictions in the policies.
+
+Correct Answer: C
+
+Explanation:
+The RetrieveAndGenerate API is a high-level managed RAG feature that automatically handles the retrieval of context and the generation of cited responses. Combining this with Guardrails allows the company to enforce content safety and legal boundaries without managing the retrieval and generation steps separately.
+
+Question: A developer is building a real-time AI assistant using Amazon API Gateway WebSocket APIs. The application must support connection management, session state across multi-step interactions, and streaming responses from Amazon Bedrock FMs. Which combination of steps provides this functionality with MINIMAL operational overhead? (Select THREE.)
+
+Options:
+B. Configure an IAM role for the Lambda function with permissions for bedrock:InvokeModelWithResponseStream and execute-api:ManageConnections.
+D. Set up a WebSocket API in API Gateway with route selection expressions. Integrate with a Lambda function that handles connections and streams responses via the API Gateway Management API.
+E. Set up an Amazon DynamoDB table to persist active WebSocket connection IDs and session metadata. Update the table on $connect and $disconnect and use TTL.
+
+Correct Answer: B, D, E
+
+Explanation:
+WebSocket APIs require persistent connection management, which is best handled by storing IDs in DynamoDB. Lambda requires specific permissions to stream tokens back to the user via the Management API. This serverless stack provides full session state and real-time streaming capabilities.
+
+Question: A company runs multiple RAG pipelines using SageMaker AI real-time endpoints for embeddings. Users report that response relevance has recently degraded. The developer suspects input drift and needs to determine if new writing styles are impacting embedding quality. Which combination of steps resolves this without disrupting production? (Select TWO.)
+
+Options:
+C. Schedule SageMaker Model Monitor with a custom Amazon ECR image. Compute drift metrics between captured inference data and the baseline training dataset.
+D. Create a new SageMaker AI endpoint configuration with Data Capture enabled. Use the UpdateEndpoint API to shift traffic to the new configuration. Parse captured data in Model Monitor.
+
+Correct Answer: C, D
+
+Explanation:
+Data Capture logs production traffic to S3 for analysis. Shifting traffic via UpdateEndpoint allows the monitoring to be enabled without downtime. Because standard metrics may not detect subtle semantic embedding drift, a custom Model Monitor image is used to compute specific drift metrics against the original baseline.
+
+Question: A company is evaluating multiple FMs in Amazon Bedrock for a customer service assistant. The evaluation requires human-like judgment to assess nuanced aspects of conversational responses across thousands of scenarios. Which solution meets these requirements with the LEAST operational overhead?
+
+Options:
+C. Configure programmatic evaluation jobs using the CreateEvaluationJob API with a question-answering task type. Perform statistical validation of performance differences.
+D. Implement an automated evaluation pipeline using the CreateEvaluationJob API with a consistent evaluator model. Use managed evaluator jobs to process scenarios in parallel and analyze outputs with Spearman's rank correlation.
+
+Correct Answer: D
+
+Explanation:
+The CreateEvaluationJob API supports automated model evaluation where a foundation model (the evaluator) provides the "human-like" judgment. This managed approach allows for high-scale, parallel processing of thousands of prompts and objective statistical comparison between different model candidates.
+
+Question: A company is building a GenAI application using Amazon API Gateway, AWS Lambda, and Amazon Bedrock. The application must route requests to different FMs based on task type, update routing logic at runtime without redeploying, and implement automatic failover to alternate regions. Which solution meets these requirements with the LEAST operational overhead?
+
+Options:
+A. Create a Lambda function that retrieves routing rules from an AWS AppConfig profile at runtime. Use a Step Functions state machine with branching paths and a circuit breaker pattern. Invoke Bedrock using Regional endpoints and retry in secondary regions.
+B. Embed a hardcoded task-to-model mapping dictionary in a Lambda function. Call Bedrock synchronously and use try/catch blocks for failover.
+
+Correct Answer: A
+
+Explanation:
+AWS AppConfig allows for dynamic, runtime configuration changes. Step Functions provide the orchestration for complex routing and built-in error handling (circuit breakers). Using Regional endpoints with retry logic in the orchestration layer ensures maximum resilience and flexibility.
+
+Question: A developer is designing a tool for a Bedrock agent. The tool loads a 10 GB complex proprietary risk model into memory upon initialization and must maintain a long-lived WebSocket connection to a third-party service for market data. Which approach meets these requirements with the LEAST operational overhead?
+
+Options:
+A. Deploy the tool as a containerized application on Amazon ECS. Use the AWS Fargate launch type.
+B. Package the tool and risk model into a container image. Deploy the image as an AWS Lambda function.
+
+Correct Answer: A
+
+Explanation:
+The high memory requirement (10 GB) and the need for persistent WebSocket connections make ECS on Fargate more suitable than Lambda. Lambda is ephemeral and event-driven, making it poorly suited for maintaining long-lived network connections or handling very large, slow-loading models on every invocation.
+
+Question: A company is using Amazon Bedrock agents and wants to identify potential hallucinations and reasoning failures. The solution must provide detailed visibility into the agent's internal reasoning process for each step. Which solution meets these requirements?
+
+Options:
+B. Configure GuardrailTrace with RoutingClassifierTrace analysis to validate decision boundaries and response patterns.
+C. Enable PreProcessingTrace, OrchestrationTrace, and PostProcessingTrace components with golden dataset validation and systematic trace analysis.
+
+Correct Answer: C
+
+Explanation:
+Amazon Bedrock Agents provide specific trace components that expose how the agent parses inputs (Pre), determines actions (Orchestration), and formats outputs (Post). Analyzing these traces against a verified "golden dataset" allows developers to pinpoint exactly where reasoning breaks down.
+
+Question: A developer is creating a chat application using Amazon Bedrock. The system requires low-latency retrieval of recent conversations and must support metadata-based search and filtering. The solution must also automatically delete conversations when they expire. Which solution is MOST scalable?
+
+Options:
+B. Create a DynamoDB table with Global Secondary Indexes (GSI). Use a single-table design with hierarchical sort keys for messages and metadata. Implement DAX for caching and use TTL for data retention.
+C. Store conversations in Amazon OpenSearch Service with metadata and full-text search. Use time-based indices and ISM policies for retention.
+
+Correct Answer: B
+
+Explanation:
+A DynamoDB single-table design with GSIs is highly scalable and optimized for low-latency retrieval of structured conversation data. DAX adds a microsecond-latency caching layer, and TTL handles automatic expiration without management overhead, making it superior to OpenSearch for this specific transactional use case.
+
+Question: A streaming company's AI assistant fails to handle complex, multi-step queries like changing subscription tiers. The company wants to implement agentic AI that can dynamically adjust if a step fails (e.g., asking for a new code if a discount code is invalid). Which approach meets this with the LEAST development effort?
+
+Options:
+B. Use AWS Step Functions to define a workflow. Configure each task as a separate Lambda function that calls Bedrock. Include retry logic to handle errors.
+C. Use the Strands Agents SDK. Create a specialist agent for each individual task (e.g., BillingAgent). Register the specialized agents in Strands and configure the orchestration flow.
+
+Correct Answer: C
+
+Explanation:
+The Strands Agents SDK is designed for multi-agent collaboration and dynamic orchestration. It allows developers to build specialized sub-agents that the Strands framework coordinates, automatically handling the "reasoning" required to adjust workflows when individual steps fail or require more info.
+
+Question: A company fine-tunes a Meta Llama model using proprietary data in Amazon SageMaker AI. The model files are 45 GB in size. The company needs to import the model into Amazon Bedrock and provide a specific level of throughput for production. Which solution meets these requirements?
+
+Options:
+A. Use Amazon Bedrock Custom Model Import to import the model files from Amazon S3. Deploy the model by using Amazon Bedrock Provisioned Throughput.
+B. Use Amazon Bedrock Custom Model Import to import the model files from Amazon S3. Deploy the model by using on-demand inference.
+
+Correct Answer: A
+
+Explanation:
+Custom Model Import allows for bringing external models into Bedrock. Because the company requires a specific level of throughput for a large model (45 GB) in a production environment, Provisioned Throughput is necessary to guarantee performance; on-demand inference does not offer throughput guarantees
+
+Part 4: Questions 46–60
+
+Question: A GenAI developer is designing a customer-facing application using an FM deployed on Amazon SageMaker AI. The company requires AI governance controls to: 1) Enforce content restrictions during inference; 2) Document model limitations and risks centrally; and 3) Automate compliance checks on model outputs via programmatic workflows. Which combination of steps meets these requirements? (Select TWO.)
+
+Options:
+A. Use Amazon Bedrock Guardrails with customized denied topics and blocked keywords. Create an Amazon EventBridge rule to invoke an AWS Lambda function for post-inference policy validation.
+C. Create model cards by using SageMaker Model Registry. Use Amazon EventBridge to trigger compliance workflows that invoke AWS Lambda functions to validate policies at runtime.
+
+Correct Answer: A, C
+
+Explanation:
+Amazon Bedrock Guardrails enforce content restrictions and denied topics. Post-inference validation via EventBridge and Lambda automates compliance checks. SageMaker Model Cards provide a centralized, standardized way to document model limitations, training context, and risks for governance.
+
+Question: An airline company needs to ensure only authorized employees can access Amazon Bedrock based on their job roles. The solution must integrate with an existing Microsoft Entra ID identity provider (IdP) and provide centralized access control across multiple AWS accounts managed via AWS Organizations. Which combination of steps meets these requirements? (Select TWO.)
+
+Options:
+A. Configure AWS IAM Identity Center with Microsoft Entra ID as an external IdP. Use custom permission sets to control access to Amazon Bedrock.
+D. Set up SAML-based federation between Entra ID and IAM. Create IAM roles mapped to Entra ID groups with appropriate permissions to access Amazon Bedrock.
+
+Correct Answer: A, D
+
+Explanation:
+IAM Identity Center is the recommended service for centralized multi-account access. Connecting it to Entra ID (via SAML or SCIM) allows administrators to manage access using existing corporate identities. Custom permission sets ensure granular, role-based control over Bedrock model invocations.
+
+Question: A company is building a multilingual assistant where queries must route to specialized fine-tuned models (e.g., billing queries to a finance model, technical queries to a diagnostic model). The solution must be event-driven, scalable, and minimize operational overhead. Which solution is most suitable?
+
+Options:
+D. Train a custom Amazon Comprehend classification model. Configure an Amazon API Gateway API to proxy requests to an AWS Lambda function that calls the Comprehend classifier. Route the request to the appropriate Amazon Bedrock model based on the detected topic.
+
+Correct Answer: D
+
+Explanation:
+Amazon Comprehend custom classification is a fully managed, serverless way to categorize text. Using it to route traffic to specialized FMs is more efficient and requires less maintenance than fine-tuning an LLM for classification or managing custom SageMaker inference endpoints.
+
+Question: A mobile app developer wants to add video summarization, transcription, object detection, and celebrity recognition features to an app. Enhanced videos are stored in Amazon S3. Which solution provides these features with the LEAST operational overhead?
+
+Options:
+C. Use an Amazon S3 presigned URL for uploads. Configure S3 to send events to Amazon EventBridge. Create an EventBridge rule to invoke an AWS Step Functions state machine that calls AWS service APIs directly (Amazon Rekognition for vision tasks; Amazon Bedrock for summarization and transcription).
+
+Correct Answer: C
+
+Explanation:
+This architecture is entirely serverless and minimizes custom code. Step Functions can invoke AWS service APIs directly without requiring intermediary Lambda functions for every step. Using managed services like Rekognition and Bedrock ensures high scalability with minimal management.
+
+Question: A developer needs to evaluate a RAG system for correctness, relevance, formality, and brand tone on a weekly basis. Which approach is MOST cost-effective?
+
+Options:
+B. Create a human-validated evaluation dataset. Create custom metrics for formality scale and company-specific tone and style. Use an automated "LLM-as-a-judge" evaluation process.
+
+Correct Answer: B
+
+Explanation:
+While humans initially validate the dataset to ensure context accuracy, using an "LLM-as-a-judge" (automated evaluation) for weekly runs is significantly more cost-effective and faster than manual human review. Custom metrics allow the evaluator model to score nuances like tone and brand alignment.
+
+Question: A developer is setting up Amazon Bedrock Guardrails for a troubleshooting assistant. The system must protect against SQL injection in prompts and implement a post-generation check to prevent hallucinations. Which combination of actions should they take? (Select TWO.)
+
+Options:
+A. Add a prompt attack filter to the Guardrail.
+C. Add a contextual grounding check to the Guardrail.
+
+Correct Answer: A, C
+
+Explanation:
+Prompt attack filters in Bedrock Guardrails are specifically designed to detect and block prompt injection patterns, including SQLi. Contextual grounding checks verify that the model's response is factually supported by the retrieved source documents, which is the primary defense against hallucinations.
+
+Question: During load testing, a customer service AI assistant experiences intermittent ThrottlingException errors from Amazon Bedrock. The developer must improve reliability while preserving real-time responsiveness. Which solution is best?
+
+Options:
+C. Configure exponential backoff with jitter in the AWS SDK used by the Lambda function. Configure per-client throttling limits in Amazon API Gateway.
+
+Correct Answer: C
+
+Explanation:
+Exponential backoff with jitter is the standard client-side strategy to handle transient throttling without overwhelming the service. Per-client throttling in API Gateway ensures fair usage. Asynchronous patterns like SQS would introduce latency that breaks the real-time requirement.
+
+Question: A developer needs dynamic content filtering for an AI assistant. The requirements include: 1) Stricter policies during business hours; 2) Department-specific filtering rules; and 3) Minimal operational overhead. Which solution is best?
+
+Options:
+D. Create multiple Amazon Bedrock guardrails with tags for different business hours and department contexts. Create a Lambda function that selects the appropriate guardrail ARN based on the request context (time and department).
+
+Correct Answer: D
+
+Explanation:
+Using multiple specialized guardrails is more manageable than a single complex guardrail with hundreds of rules. Tagging and dynamic selection in the orchestration layer (Lambda) allow for precise enforcement based on real-time context with minimal overhead.
+
+Question: A company wants to use Amazon Q Business to provide AI insights from internal documentation. They require enterprise authentication (Entra ID), role-based access control (RBAC), and automated data synchronization. Which combination of steps meets these requirements? (Select TWO.)
+
+Options:
+A. Configure Amazon Q Business with data source connectors. Use AWS IAM Identity Center for authentication and RBAC.
+D. Configure Amazon Q Business data sources with automatic content synchronization and security group mapping for access control.
+
+Correct Answer: A, D
+
+Explanation:
+Amazon Q Business uses managed connectors to automate data ingestion and synchronization. It integrates natively with IAM Identity Center for enterprise-grade authentication and can map existing security groups/ACLs from source systems to enforce RBAC.
+
+Question: A company wants to restrict its developers to using only specific AWS and Anthropic models in Amazon Bedrock, strictly prohibiting third-party marketplace models. They also require full logging for auditing. Which combination of steps meets these requirements? (Select TWO.)
+
+Options:
+B. Create a Service Control Policy (SCP) that denies bedrock:InvokeModel* actions for unapproved models using the bedrock:ModelID condition key. Enable Bedrock model invocation logging.
+D. Create a permission set in IAM Identity Center that allows bedrock:InvokeModel* actions only for specific model ARNs and apply it to development accounts.
+
+Correct Answer: B, D
+
+Explanation:
+SCPs provide an organization-wide guardrail that prevents any user from accessing unauthorized models, regardless of their individual permissions. IAM Identity Center permission sets provide the specific "allow-list" for developers. Invocation logging provides the necessary audit trail.
+
+Question: A developer needs to quantitatively assess how a model's responses change when the same question is asked with slight variations. Which Bedrock feature provides this?
+
+Options:
+C. Create a model evaluation job in Amazon Bedrock using a user-provided prompt dataset. Configure evaluation metrics for robustness/consistency to measure statistical variance in outputs.
+
+Correct Answer: C
+
+Explanation:
+Amazon Bedrock's automatic model evaluation jobs include a "robustness" metric. This quantitatively measures the consistency of a model's output when faced with semantic variations of the same input, directly addressing the requirement for measuring input sensitivity.
+
+Question: A financial RAG system uses fixed-size chunking (1,000 tokens), resulting in fragmented data and high retrieval costs. How can the company reduce costs while improving comprehension of complex financial data?
+
+Options:
+D. Enable semantic chunking in Amazon Bedrock Knowledge Bases and optimize the maximum tokens parameter.
+
+Correct Answer: D
+
+Explanation:
+Semantic chunking uses natural language processing to break documents at logical boundaries (like paragraph ends). This prevents the fragmentation of related financial data across multiple chunks, leading to more accurate retrieval and fewer irrelevant tokens being sent to the model.
+
+Question: A company must ensure that Amazon Bedrock API traffic from production VPCs never traverses the public internet, regardless of IAM role configurations. Which solution is most secure?
+
+Options:
+A. Create an interface VPC endpoint (AWS PrivateLink) for Amazon Bedrock in each production VPC. Create an SCP that denies Bedrock actions unless the request originates from an approved VPC endpoint ID.
+
+Correct Answer: A
+
+Explanation:
+Interface VPC endpoints keep traffic within the AWS network. Combining PrivateLink with an SCP that uses a condition key (e.g., aws:SourceVpce) creates a mandatory network boundary that cannot be bypassed by misconfigured IAM roles or applications.
+
+Question: A developer needs to summarize news articles using various LLMs based on language. The solution must: 1) Switch providers without code changes; 2) Securely store API keys; and 3) Support response caching. Which solution is best?
+
+Options:
+C. Create an Amazon API Gateway REST API with non-proxy integrations. Use mapping templates to standardize requests/responses and header-based routing to switch endpoints. Store API keys in AWS Secrets Manager.
+
+Correct Answer: C
+
+Explanation:
+Mapping templates allow for consistent I/O formatting across different providers without writing custom Lambda code. Header-based routing and Secrets Manager integration provide a secure, flexible way to switch models. API Gateway's built-in caching reduces costs for repetitive summaries.
+
+Question: A question-answering assistant must only use the most recent documents in a Knowledge Base and ignore older versions. How should the developer implement this?
+
+Options:
+B. Add a metadata filter for the modification_time attribute during the retrieval step.
+
+Correct Answer: B
+
+Explanation:
+Metadata filtering is the only reliable way to restrict the retrieval pool to specific documents based on attributes like date. Instructing the model via a prompt to "ignore old documents" is ineffective because the model can only see what is retrieved from the vector store.
+
+Part 5: Questions 61–75
+
+Question: A company needs to detect PII, hate speech, and misinformation in both text and images while documenting FM biases and limitations as part of its responsible AI governance. Which solution is most integrated?
+
+Options:
+A. Amazon Bedrock Guardrails for multimodal content filtering and Amazon Bedrock model cards for documentation.
+B. Custom Lambda functions for text/image filtering and CloudWatch logs for tracking biases.
+C. Amazon Comprehend for text and Amazon Rekognition for image filtering.
+
+Correct Answer: A
+
+Explanation:
+Amazon Bedrock Guardrails offer a managed, multimodal solution to detect PII and unsafe content in a single service. Model cards provide the standardized, centralized documentation for biases and limitations required for AI governance.
+
+Question: A developer is building a RAG application where the source documents are updated every hour. The vector index must reflect these changes with the lowest possible latency and operational overhead. Which solution is best?
+
+Options:
+A. Use an AWS Glue crawler on a schedule to update the OpenSearch index.
+B. Configure an Amazon Bedrock Knowledge Base with an S3 data source and enable the automated ingestion connector.
+
+Correct Answer: B
+
+Explanation:
+Bedrock Knowledge Bases provide managed data connectors that handle the synchronization between S3 and the vector store. Enabling the automated connector minimizes the operational overhead compared to managing custom Glue jobs or Lambda triggers.
+
+Question: An AI agent frequently fails to interact with a legacy CMS API due to inconsistent schemas and complex authentication. How can this be resolved with minimal overhead and high reusability?
+
+Options:
+A. Refactor the legacy CMS API to follow strict REST principles.
+B. Build an AWS Lambda proxy for every individual API endpoint.
+C. Implement a Model Context Protocol (MCP) server to provide a standardized interface for the agents.
+
+Correct Answer: C
+
+Explanation:
+The Model Context Protocol (MCP) standardizes how AI agents interact with external tools. An MCP server abstracts the complexities of the legacy API, providing a clean, consistent interface that can be reused across different agent workflows.
+
+Question: A financial company wants to use a private, fine-tuned model for document summarization. They require guaranteed throughput to meet a strict Service Level Agreement (SLA) for processing 1,000 documents per minute. Which deployment strategy should they use?
+
+Options:
+A. On-demand inference with high concurrency limits.
+B. Provisioned Throughput for the custom model.
+C. Deploy the model as a SageMaker serverless inference endpoint.
+
+Correct Answer: B
+
+Explanation:
+Provisioned Throughput is specifically designed to guarantee a specific level of performance and capacity (model units) for models in Amazon Bedrock. This is the only way to ensure the system can meet the 1,000 documents per minute SLA.
+
+Question: A developer needs to compare the performance of two different prompt versions for a RAG-based chatbot. Which Bedrock Prompt Management feature facilitates this?
+
+Options:
+A. The side-by-side comparison tool in the Bedrock console.
+B. Prompt versioning and the use of the ComparePrompts API.
+C. Exporting prompt logs to CloudWatch and using Insights to calculate scores.
+
+Correct Answer: A
+
+Explanation:
+Amazon Bedrock Prompt Management includes a built-in comparison tool that allows developers to run different prompt versions against the same test dataset and view the outputs side-by-side for qualitative and quantitative evaluation.
+
+Question: A company is building a medical assistant. To ensure safety, it must block any discussion of specific unapproved medications. Which Guardrail feature is most effective for this?
+
+Options:
+A. Denied topics with specific keyword lists.
+B. Content filters with the "Medical Advice" category set to "High".
+C. PII filters configured to mask medication names.
+
+Correct Answer: A
+
+Explanation:
+Denied topics allow developers to specify exact keywords or phrases (like unapproved drug names) that the model is prohibited from discussing. This provides the most precise control for medical safety boundaries.
+
+Question: A GenAI developer needs to monitor the semantic drift of user queries in a production chatbot to identify when the model needs retraining. Which approach is best?
+
+Options:
+A. Monitor CloudWatch metrics for invocation error rates.
+B. Use SageMaker Model Monitor with a custom metric to compare production embedding distributions against a baseline.
+C. Enable CloudTrail logging and manually review 10% of all queries.
+
+Correct Answer: B
+
+Explanation:
+SageMaker Model Monitor can be customized to analyze embedding vectors. By comparing the distribution of production query embeddings against a baseline from the training phase, developers can quantitatively detect semantic drift.
+
+Question: A developer wants to use a Bedrock Agent to automate employee onboarding. The agent must interact with a custom HR portal that uses a non-standard JSON schema. What is the best way to handle this?
+
+Options:
+A. Write a custom Lambda function to act as an Action Group and perform the schema translation.
+B. Use a Bedrock Knowledge Base to store the HR portal's API documentation.
+C. Update the HR portal to use an OpenAPI-compliant schema.
+
+Correct Answer: A
+
+Explanation:
+Action Groups in Bedrock Agents use Lambda functions to execute tasks. These functions can include custom logic to parse and translate non-standard JSON schemas before returning data to the agent or sending it to the portal.
+
+Question: A company needs to evaluate a model's ability to summarize financial reports without including any hallucinated facts. Which metric in a Bedrock evaluation job is most relevant?
+
+Options:
+A. Perplexity
+B. Faithfulness/Contextual Grounding
+C. ROUGE-L
+
+Correct Answer: B
+
+Explanation:
+Faithfulness (also known as contextual grounding) measures how much of the model's response is actually supported by the source text. This is the primary metric for identifying and preventing hallucinations in RAG and summarization tasks.
+
+Question: A RAG system uses a vector store that does not natively support metadata filtering. How can the developer still ensure that only "active" status documents are used for context?
+
+Options:
+A. Include "only use active documents" in the system prompt.
+B. Use a two-stage retrieval process: retrieve a larger set of chunks, then use a Lambda function to filter by metadata before passing context to the LLM.
+C. Fine-tune the model on a dataset that only includes "active" documents.
+
+Correct Answer: B
+
+Explanation:
+If the vector store lacks native filtering, the developer must implement application-side filtering. Retrieving a larger initial set and then manually filtering based on metadata ensures the model only receives the correct context.
+
+Question: A developer is building a tool that requires an AI to write and execute Python code for data analysis. Which Bedrock Agent feature enables this?
+
+Options:
+A. Code Interpreter
+B. Action Groups with external API calls
+C. Knowledge Bases for Amazon Bedrock
+
+Correct Answer: A
+
+Explanation:
+The Code Interpreter feature allows Bedrock Agents to generate and run code in a secure, isolated environment. This is specifically designed for complex reasoning, data analysis, and mathematical tasks.
+
+Question: A startup wants to reduce the latency of their AI-powered search by 50%. Most queries are repetitive and the data changes once per day. Which solution is most effective?
+
+Options:
+A. Switch to a smaller FM.
+B. Enable prompt caching for frequent queries.
+C. Implement a multi-region deployment.
+
+Correct Answer: B
+
+Explanation:
+Prompt caching stores the results of previously processed prompts. For repetitive queries, it significantly reduces both latency and cost by bypassing the full model inference for known inputs.
+
+Question: A developer needs to ensure that an AI agent always asks for a user's account number before providing billing information. Which Bedrock Agent component handles this?
+
+Options:
+A. The user prompt in the Knowledge Base.
+B. The agent's instruction/system prompt.
+C. A Guardrail with a blocked topic for billing.
+
+Correct Answer: B
+
+Explanation:
+The agent's main instruction (or system prompt) is where the "reasoning" and "personality" are defined, including mandatory steps like verifying user identity or requesting specific information before proceeding.
+
+Question: A developer is using InvokeModelWithResponseStream and notices that the stream occasionally breaks. They need to implement a mechanism to resume the session where it left off. Which approach is best?
+
+Options:
+A. Use a unique session ID in the request and store the conversation state in DynamoDB.
+B. Increase the timeout for the Lambda function.
+C. Switch to a Provisioned Throughput model.
+
+Correct Answer: A
+
+Explanation:
+Standard Bedrock invocations are stateless. To maintain or resume a session, the developer must manage the state externally (e.g., in DynamoDB) and pass the relevant conversation history back to the model in each new request.
+
+Question: A company wants to build a document comparison tool that identifies differences between two 500-page legal contracts. Which model attribute is most important?
+
+Options:
+A. Parameter count
+B. Context window size
+C. Training data diversity
+
+Correct Answer: B
+
+Explanation:
+Processing two 500-page documents simultaneously requires a model with a very large context window (e.g., 200k+ tokens) to ensure all information is available in memory for comparison without losing context.

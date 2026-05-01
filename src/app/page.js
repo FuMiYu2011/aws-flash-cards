@@ -1,6 +1,15 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  RotateCcw,
+  Shuffle,
+  X,
+} from "lucide-react";
 
 const sampleDeck = [
   {
@@ -37,16 +46,43 @@ function normalizeLabel(value) {
   return value.replace(/[^a-z0-9]/gi, "").toUpperCase();
 }
 
-function splitAnswerValues(value) {
+function splitAnswerValues(value, knownLabels) {
+  const labels = knownLabels.join("");
+  const labelPattern = new RegExp(`(?:^|[^A-Za-z0-9])([${labels}])(?:[^A-Za-z0-9]|$)`, "gi");
+  const explicitLabels = [...value.matchAll(labelPattern)]
+    .map((match) => match[1].toUpperCase())
+    .filter((answer) => knownLabels.includes(answer));
+
+  if (explicitLabels.length > 0) {
+    return explicitLabels;
+  }
+
   return value
     .replace(/\b(and|or)\b/gi, ",")
     .split(/[,;/\s]+/)
     .map(normalizeLabel)
-    .filter(Boolean);
+    .filter((answer) => knownLabels.includes(answer));
 }
 
 function cleanLine(line) {
   return line.replace(/\r/g, "").trim();
+}
+
+function splitInlineOptions(line) {
+  const matches = [...line.matchAll(/(?:^|\s)([A-Ha-h])[\s.)-]+/g)];
+  if (matches.length <= 1) {
+    return null;
+  }
+
+  return matches.map((match, index) => {
+    const nextMatch = matches[index + 1];
+    const start = match.index + match[0].length;
+    const end = nextMatch ? nextMatch.index : line.length;
+    return {
+      label: match[1].toUpperCase(),
+      text: line.slice(start, end).trim(),
+    };
+  });
 }
 
 function parseQuestionBlock(block, index) {
@@ -63,6 +99,8 @@ function parseQuestionBlock(block, index) {
 
   for (const rawLine of lines) {
     const line = rawLine.replace(/^[-*]\s+/, "");
+    const partMatch = line.match(/^part\s+\d+[:.)-]/i);
+    const optionsHeaderMatch = line.match(/^(options|choices)\s*[:.)-]?$/i);
     const questionMatch = line.match(/^(question|q)\s*\d*[:.)-]?\s*(.*)$/i);
     const answerMatch = line.match(
       /^(correct\s+answers?|answers?|answer|correct)\s*[:.)-]\s*(.*)$/i,
@@ -70,7 +108,17 @@ function parseQuestionBlock(block, index) {
     const explanationMatch = line.match(
       /^(explanation|rationale|reason)\s*[:.)-]\s*(.*)$/i,
     );
-    const optionMatch = line.match(/^([A-Ha-h])[\s.)-]+(.+)$/);
+    const optionMatch = line.match(/^([A-Ha-h]|\d+)[\s.)-]+(.+)$/);
+    const inlineOptions = splitInlineOptions(line);
+
+    if (partMatch) {
+      continue;
+    }
+
+    if (optionsHeaderMatch) {
+      section = "options";
+      continue;
+    }
 
     if (questionMatch) {
       section = "question";
@@ -90,10 +138,16 @@ function parseQuestionBlock(block, index) {
       continue;
     }
 
+    if (inlineOptions) {
+      section = "options";
+      options.push(...inlineOptions);
+      continue;
+    }
+
     if (optionMatch) {
       section = "options";
       options.push({
-        label: optionMatch[1].toUpperCase(),
+        label: normalizeLabel(optionMatch[1]),
         text: optionMatch[2].trim(),
       });
       continue;
@@ -103,8 +157,15 @@ function parseQuestionBlock(block, index) {
       answerParts.push(line);
     } else if (section === "explanation") {
       explanationLines.push(line);
-    } else if (section === "options" && options.length > 0) {
-      options[options.length - 1].text += ` ${line}`;
+    } else if (section === "options") {
+      if (options.length > 0 && /^[a-z]/.test(line)) {
+        options[options.length - 1].text += ` ${line}`;
+      } else {
+        options.push({
+          label: String(options.length + 1),
+          text: line,
+        });
+      }
     } else {
       questionLines.push(line);
     }
@@ -112,11 +173,9 @@ function parseQuestionBlock(block, index) {
 
   const answerText = answerParts.join(" ");
   const knownLabels = options.map((option) => option.label);
-  const answers = splitAnswerValues(answerText).filter((answer) =>
-    knownLabels.includes(answer),
-  );
+  const answers = splitAnswerValues(answerText, knownLabels);
 
-  if (!questionLines.length || options.length < 2 || !answers.length) {
+  if (!questionLines.length || options.length < 1 || !answers.length) {
     return null;
   }
 
@@ -157,13 +216,51 @@ export default function Home() {
   const [cards, setCards] = useState(sampleDeck);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
+  const [selectedAnswers, setSelectedAnswers] = useState({});
   const [fileName, setFileName] = useState("");
   const [parseMessage, setParseMessage] = useState(
     "Sample deck loaded. Upload your .txt question bank when ready.",
   );
   const touchStartX = useRef(null);
 
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadDefaultDeck() {
+      try {
+        const response = await fetch("/AWS-Gen_AI-Prep.txt");
+        if (!response.ok) return;
+
+        const text = await response.text();
+        const parsed = parseQuestionBank(text);
+        if (!isMounted || parsed.length === 0) return;
+
+        setCards(parsed);
+        setActiveIndex(0);
+        setIsFlipped(false);
+        setSelectedAnswers({});
+        setFileName("AWS-Gen_AI-Prep.txt");
+        setParseMessage(
+          `Default deck loaded with ${parsed.length} question${parsed.length === 1 ? "" : "s"}.`,
+        );
+      } catch {
+        if (isMounted) {
+          setParseMessage(
+            "Sample deck loaded. Upload your .txt question bank when ready.",
+          );
+        }
+      }
+    }
+
+    loadDefaultDeck();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const activeCard = cards[activeIndex];
+  const currentSelections = selectedAnswers[activeCard.id] || [];
   const progress = useMemo(
     () => `${activeIndex + 1} / ${cards.length}`,
     [activeIndex, cards.length],
@@ -173,6 +270,24 @@ export default function Home() {
     const nextIndex = (index + cards.length) % cards.length;
     setActiveIndex(nextIndex);
     setIsFlipped(false);
+  }
+
+  function toggleAnswer(label) {
+    setSelectedAnswers((current) => {
+      const currentCardSelections = current[activeCard.id] || [];
+      const isSelected = currentCardSelections.includes(label);
+      const nextSelections =
+        activeCard.answers.length > 1
+          ? isSelected
+            ? currentCardSelections.filter((answer) => answer !== label)
+            : [...currentCardSelections, label]
+          : [label];
+
+      return {
+        ...current,
+        [activeCard.id]: nextSelections,
+      };
+    });
   }
 
   function handleFileUpload(event) {
@@ -192,6 +307,7 @@ export default function Home() {
       setCards(parsed);
       setActiveIndex(0);
       setIsFlipped(false);
+      setSelectedAnswers({});
       setFileName(file.name);
       setParseMessage(
         `Loaded ${parsed.length} question${parsed.length === 1 ? "" : "s"} from ${file.name}.`,
@@ -265,10 +381,17 @@ export default function Home() {
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
-          <button
-            type="button"
+          <div
+            role="button"
+            tabIndex={0}
             className="group relative grid w-full rounded-lg text-left outline-none"
             onClick={() => setIsFlipped((value) => !value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                setIsFlipped((value) => !value);
+              }
+            }}
             aria-label="Flip flashcard"
           >
             <div className="grid min-h-[520px] w-full rounded-lg border border-[#d8cfbf] bg-white p-5 shadow-xl transition duration-200 active:scale-[0.99] sm:min-h-[560px] sm:p-7">
@@ -288,22 +411,53 @@ export default function Home() {
                     {activeCard.question}
                   </h2>
                   <div className="mt-6 grid gap-3">
-                    {activeCard.options.map((option) => (
-                      <div
-                        key={option.label}
-                        className="flex gap-3 rounded-lg border border-[#e3dccf] bg-[#fbfaf6] p-4"
-                      >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#243128] text-sm font-bold text-white">
-                          {option.label}
-                        </span>
-                        <span className="text-base leading-7 text-[#26221b]">
-                          {option.text}
-                        </span>
-                      </div>
-                    ))}
+                    {activeCard.options.map((option) => {
+                      const isSelected = currentSelections.includes(option.label);
+                      const isCorrect = activeCard.answers.includes(option.label);
+                      const feedbackClass = !isSelected
+                        ? "border-[#e3dccf] bg-[#fbfaf6]"
+                        : isCorrect
+                          ? "border-[#2f8f4e] bg-[#e7f6ec]"
+                          : "border-[#cf3f35] bg-[#fff0ee]";
+                      const labelClass = !isSelected
+                        ? "bg-[#243128] text-white"
+                        : isCorrect
+                          ? "bg-[#2f8f4e] text-white"
+                          : "bg-[#cf3f35] text-white";
+
+                      return (
+                        <button
+                          type="button"
+                          key={option.label}
+                          className={`flex min-h-16 w-full gap-3 rounded-lg border p-4 text-left transition active:scale-[0.99] ${feedbackClass}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggleAnswer(option.label);
+                          }}
+                          aria-pressed={isSelected}
+                        >
+                          <span
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sm font-bold ${labelClass}`}
+                          >
+                            {isSelected ? (
+                              isCorrect ? (
+                                <Check size={18} strokeWidth={3} />
+                              ) : (
+                                <X size={18} strokeWidth={3} />
+                              )
+                            ) : (
+                              option.label
+                            )}
+                          </span>
+                          <span className="text-base leading-7 text-[#26221b]">
+                            {option.text}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                   <p className="mt-auto pt-5 text-center text-sm font-semibold text-[#68635a]">
-                    Tap card or Show Answer
+                    Pick an option for instant feedback, or tap the card to flip
                   </p>
                 </div>
               ) : (
@@ -360,38 +514,50 @@ export default function Home() {
                 </div>
               )}
             </div>
-          </button>
+          </div>
         </section>
 
         <nav className="sticky bottom-0 -mx-4 mt-4 bg-[#f7f3ea]/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:px-0">
-          <div className="grid grid-cols-4 gap-2">
+          <div className="mx-auto grid max-w-sm grid-cols-4 gap-3">
             <button
               type="button"
-              className="min-h-12 rounded-md border border-[#cfc6b6] bg-white px-3 text-sm font-bold"
+              className="flex min-h-14 items-center justify-center rounded-md border border-[#cfc6b6] bg-white text-[#243128] shadow-sm transition active:scale-95"
               onClick={() => moveTo(activeIndex - 1)}
+              aria-label="Previous card"
+              title="Previous"
             >
-              Prev
+              <ChevronLeft size={24} strokeWidth={2.6} />
             </button>
             <button
               type="button"
-              className="min-h-12 rounded-md bg-[#243128] px-3 text-sm font-bold text-white"
-              onClick={() => setIsFlipped(true)}
+              className="flex min-h-14 items-center justify-center rounded-md bg-[#243128] text-white shadow-sm transition active:scale-95"
+              onClick={() => setIsFlipped((value) => !value)}
+              aria-label={isFlipped ? "Show question" : "Show answer"}
+              title={isFlipped ? "Show question" : "Show answer"}
             >
-              Answer
+              {isFlipped ? (
+                <RotateCcw size={22} strokeWidth={2.6} />
+              ) : (
+                <Eye size={23} strokeWidth={2.6} />
+              )}
             </button>
             <button
               type="button"
-              className="min-h-12 rounded-md border border-[#cfc6b6] bg-white px-3 text-sm font-bold"
+              className="flex min-h-14 items-center justify-center rounded-md border border-[#cfc6b6] bg-white text-[#243128] shadow-sm transition active:scale-95"
               onClick={handleShuffle}
+              aria-label="Shuffle deck"
+              title="Shuffle"
             >
-              Shuffle
+              <Shuffle size={22} strokeWidth={2.6} />
             </button>
             <button
               type="button"
-              className="min-h-12 rounded-md bg-[#5b6f50] px-3 text-sm font-bold text-white"
+              className="flex min-h-14 items-center justify-center rounded-md bg-[#5b6f50] text-white shadow-sm transition active:scale-95"
               onClick={() => moveTo(activeIndex + 1)}
+              aria-label="Next card"
+              title="Next"
             >
-              Next
+              <ChevronRight size={24} strokeWidth={2.6} />
             </button>
           </div>
         </nav>
