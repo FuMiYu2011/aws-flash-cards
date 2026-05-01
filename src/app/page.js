@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  Settings,
   RotateCcw,
   Shuffle,
   X,
@@ -68,23 +69,6 @@ function cleanLine(line) {
   return line.replace(/\r/g, "").trim();
 }
 
-function splitInlineOptions(line) {
-  const matches = [...line.matchAll(/(?:^|\s)([A-Ha-h])[\s.)-]+/g)];
-  if (matches.length <= 1) {
-    return null;
-  }
-
-  return matches.map((match, index) => {
-    const nextMatch = matches[index + 1];
-    const start = match.index + match[0].length;
-    const end = nextMatch ? nextMatch.index : line.length;
-    return {
-      label: match[1].toUpperCase(),
-      text: line.slice(start, end).trim(),
-    };
-  });
-}
-
 function parseQuestionBlock(block, index) {
   const lines = block
     .split("\n")
@@ -109,7 +93,6 @@ function parseQuestionBlock(block, index) {
       /^(explanation|rationale|reason)\s*[:.)-]\s*(.*)$/i,
     );
     const optionMatch = line.match(/^([A-Ha-h]|\d+)[\s.)-]+(.+)$/);
-    const inlineOptions = splitInlineOptions(line);
 
     if (partMatch) {
       continue;
@@ -138,13 +121,7 @@ function parseQuestionBlock(block, index) {
       continue;
     }
 
-    if (inlineOptions) {
-      section = "options";
-      options.push(...inlineOptions);
-      continue;
-    }
-
-    if (optionMatch) {
+    if (section === "options" && optionMatch) {
       section = "options";
       options.push({
         label: normalizeLabel(optionMatch[1]),
@@ -158,7 +135,11 @@ function parseQuestionBlock(block, index) {
     } else if (section === "explanation") {
       explanationLines.push(line);
     } else if (section === "options") {
-      if (options.length > 0 && /^[a-z]/.test(line)) {
+      const isOrderingQuestion = /select\s+and\s+order|order\s+the|sequence/i.test(
+        questionLines.join(" "),
+      );
+
+      if (options.length > 0 && !isOrderingQuestion) {
         options[options.length - 1].text += ` ${line}`;
       } else {
         options.push({
@@ -217,6 +198,8 @@ export default function Home() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [selectedAnswers, setSelectedAnswers] = useState({});
+  const [revealedExplanations, setRevealedExplanations] = useState({});
+  const [showSettings, setShowSettings] = useState(false);
   const [fileName, setFileName] = useState("");
   const [parseMessage, setParseMessage] = useState(
     "Sample deck loaded. Upload your .txt question bank when ready.",
@@ -239,6 +222,7 @@ export default function Home() {
         setActiveIndex(0);
         setIsFlipped(false);
         setSelectedAnswers({});
+        setRevealedExplanations({});
         setFileName("AWS-Gen_AI-Prep.txt");
         setParseMessage(
           `Default deck loaded with ${parsed.length} question${parsed.length === 1 ? "" : "s"}.`,
@@ -261,6 +245,7 @@ export default function Home() {
 
   const activeCard = cards[activeIndex];
   const currentSelections = selectedAnswers[activeCard.id] || [];
+  const isExplanationRevealed = Boolean(revealedExplanations[activeCard.id]);
   const progress = useMemo(
     () => `${activeIndex + 1} / ${cards.length}`,
     [activeIndex, cards.length],
@@ -282,6 +267,20 @@ export default function Home() {
             ? currentCardSelections.filter((answer) => answer !== label)
             : [...currentCardSelections, label]
           : [label];
+
+      const hasEveryCorrectAnswer = activeCard.answers.every((answer) =>
+        nextSelections.includes(answer),
+      );
+      const hasOnlyCorrectAnswers = nextSelections.every((answer) =>
+        activeCard.answers.includes(answer),
+      );
+
+      if (hasEveryCorrectAnswer && hasOnlyCorrectAnswers) {
+        setRevealedExplanations((revealed) => ({
+          ...revealed,
+          [activeCard.id]: true,
+        }));
+      }
 
       return {
         ...current,
@@ -308,6 +307,7 @@ export default function Home() {
       setActiveIndex(0);
       setIsFlipped(false);
       setSelectedAnswers({});
+      setRevealedExplanations({});
       setFileName(file.name);
       setParseMessage(
         `Loaded ${parsed.length} question${parsed.length === 1 ? "" : "s"} from ${file.name}.`,
@@ -348,33 +348,53 @@ export default function Home() {
               Flashcard Study
             </h1>
           </div>
-          <div className="rounded-full bg-[#243128] px-4 py-2 text-sm font-semibold text-white">
-            {progress}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="flex h-11 w-11 items-center justify-center rounded-md border border-[#cfc6b6] bg-white text-[#243128] shadow-sm transition active:scale-95"
+              onClick={() => setShowSettings((value) => !value)}
+              aria-expanded={showSettings}
+              aria-controls="deck-settings"
+              aria-label="Deck settings"
+              title="Settings"
+            >
+              <Settings size={21} strokeWidth={2.5} />
+            </button>
+            <div className="rounded-full bg-[#243128] px-4 py-2 text-sm font-semibold text-white">
+              {progress}
+            </div>
           </div>
         </header>
 
-        <section className="mb-4 rounded-lg border border-[#ded6c7] bg-white p-3 shadow-sm">
-          <label className="flex min-h-16 cursor-pointer items-center justify-between gap-3 rounded-md border border-dashed border-[#9aae8e] bg-[#fbfaf6] px-4 py-3">
-            <span>
-              <span className="block text-base font-semibold">
-                Upload question bank
+        {showSettings && (
+          <section
+            id="deck-settings"
+            className="mb-4 rounded-lg border border-[#ded6c7] bg-white p-3 shadow-sm"
+          >
+            <label className="flex min-h-16 cursor-pointer items-center justify-between gap-3 rounded-md border border-dashed border-[#9aae8e] bg-[#fbfaf6] px-4 py-3">
+              <span>
+                <span className="block text-base font-semibold">
+                  Upload question bank
+                </span>
+                <span className="block text-sm text-[#68635a]">
+                  {fileName || "TXT format, parsed locally in your browser"}
+                </span>
               </span>
-              <span className="block text-sm text-[#68635a]">
-                {fileName || "TXT format, parsed locally in your browser"}
+              <span className="rounded-md bg-[#5b6f50] px-4 py-3 text-sm font-bold text-white">
+                Choose
               </span>
-            </span>
-            <span className="rounded-md bg-[#5b6f50] px-4 py-3 text-sm font-bold text-white">
-              Choose
-            </span>
-            <input
-              className="sr-only"
-              type="file"
-              accept=".txt,text/plain"
-              onChange={handleFileUpload}
-            />
-          </label>
-          <p className="mt-2 text-sm leading-5 text-[#68635a]">{parseMessage}</p>
-        </section>
+              <input
+                className="sr-only"
+                type="file"
+                accept=".txt,text/plain"
+                onChange={handleFileUpload}
+              />
+            </label>
+            <p className="mt-2 text-sm leading-5 text-[#68635a]">
+              {parseMessage}
+            </p>
+          </section>
+        )}
 
         <section
           className="relative flex flex-1 touch-pan-y select-none items-stretch"
@@ -382,17 +402,7 @@ export default function Home() {
           onTouchEnd={handleTouchEnd}
         >
           <div
-            role="button"
-            tabIndex={0}
             className="group relative grid w-full rounded-lg text-left outline-none"
-            onClick={() => setIsFlipped((value) => !value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                setIsFlipped((value) => !value);
-              }
-            }}
-            aria-label="Flip flashcard"
           >
             <div className="grid min-h-[520px] w-full rounded-lg border border-[#d8cfbf] bg-white p-5 shadow-xl transition duration-200 active:scale-[0.99] sm:min-h-[560px] sm:p-7">
               {!isFlipped ? (
@@ -411,7 +421,7 @@ export default function Home() {
                     {activeCard.question}
                   </h2>
                   <div className="mt-6 grid gap-3">
-                    {activeCard.options.map((option) => {
+                    {activeCard.options.map((option, optionIndex) => {
                       const isSelected = currentSelections.includes(option.label);
                       const isCorrect = activeCard.answers.includes(option.label);
                       const feedbackClass = !isSelected
@@ -428,7 +438,7 @@ export default function Home() {
                       return (
                         <button
                           type="button"
-                          key={option.label}
+                          key={`${activeCard.id}-${option.label}-${optionIndex}`}
                           className={`flex min-h-16 w-full gap-3 rounded-lg border p-4 text-left transition active:scale-[0.99] ${feedbackClass}`}
                           onClick={(event) => {
                             event.stopPropagation();
@@ -456,8 +466,20 @@ export default function Home() {
                       );
                     })}
                   </div>
+                  {isExplanationRevealed && (
+                    <div className="mt-5 rounded-lg bg-[#243128] p-4 text-white">
+                      <h3 className="text-sm font-bold uppercase tracking-wide text-[#c8d9bf]">
+                        Explanation
+                      </h3>
+                      <p className="mt-2 text-base leading-7">
+                        {activeCard.explanation}
+                      </p>
+                    </div>
+                  )}
                   <p className="mt-auto pt-5 text-center text-sm font-semibold text-[#68635a]">
-                    Pick an option for instant feedback, or tap the card to flip
+                    {activeCard.answers.length > 1
+                      ? "Select all correct answers for the explanation"
+                      : "Pick the correct answer for the explanation"}
                   </p>
                 </div>
               ) : (
@@ -476,11 +498,11 @@ export default function Home() {
                     Correct answer{activeCard.answers.length > 1 ? "s" : ""}
                   </h2>
                   <div className="mt-4 grid gap-3">
-                    {activeCard.options.map((option) => {
+                    {activeCard.options.map((option, optionIndex) => {
                       const isCorrect = activeCard.answers.includes(option.label);
                       return (
                         <div
-                          key={option.label}
+                          key={`${activeCard.id}-${option.label}-${optionIndex}`}
                           className={`flex gap-3 rounded-lg border p-4 ${
                             isCorrect
                               ? "border-[#5b6f50] bg-[#edf2e8]"
